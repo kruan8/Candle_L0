@@ -19,7 +19,6 @@
 #include "stm32l0xx_ll_iwdg.h"
 
 #define HW_LED                 PA1
-
 #define LED_ON              (GET_PORT(HW_LED)->BRR = GET_PIN(HW_LED))
 #define LED_OFF             (GET_PORT(HW_LED)->BSRR = GET_PIN(HW_LED))
 
@@ -27,18 +26,18 @@
 #define HW_ADC_RESISTOR_DIVIDER_OPTO    1000/1000
 #define HW_ADC_RESISTOR_DIVIDER_BATT    1000/343
 
-#define HW_ADC_SAMPLES      10
-#define HW_BATT_CH          LL_ADC_CHANNEL_4
-#define HW_BATT_CTRL           PA7
+#define HW_ADC_SAMPLES          10
+#define HW_BATT_CH              LL_ADC_CHANNEL_4
+#define HW_BATT_CTRL            PA7
 
-#define BATT_CTRL_EN        (GET_PORT(HW_BATT_CTRL)->BRR = GET_PIN(HW_BATT_CTRL))
-#define BATT_CTRL_DIS       (GET_PORT(HW_BATT_CTRL)->BSRR = GET_PIN(HW_BATT_CTRL))
+#define BATT_CTRL_EN            (GET_PORT(HW_BATT_CTRL)->BRR = GET_PIN(HW_BATT_CTRL))
+#define BATT_CTRL_DIS           (GET_PORT(HW_BATT_CTRL)->BSRR = GET_PIN(HW_BATT_CTRL))
 
-#define HW_OPTO_CH          LL_ADC_CHANNEL_0
-#define HW_BUTTON           PA0
+#define HW_OPTO_CH              LL_ADC_CHANNEL_0
+#define HW_BUTTON               PA0
 
-#define TIM_PWM             TIM2  // (PA1 = TIM2/CH2)
-#define PWM_STEPS           16       // pocet kroku PWM
+#define TIM_PWM                 TIM2  // (PA1 = TIM2/CH2)
+#define PWM_STEPS               16       // pocet kroku PWM
 
 typedef enum
 {
@@ -57,10 +56,10 @@ static uint32_t                    g_nBatVoltage_mV = 4000;      // battery volt
 static uint32_t                    g_nOptoVoltage_mV = 3300;     // opto transistor voltage (mV)
 
 
-void _AD_Init(void);
-void _Gpio_Init(void);
-void _PwmInit(void);
-void _CalculateAdcVoltage(void);
+void AD_Init(void);
+void Gpio_Init(void);
+void PwmInit(void);
+void CalculateAdcVoltage(void);
 
 void HW_Init(void)
 {
@@ -73,10 +72,10 @@ void HW_Init(void)
   while (LL_PWR_IsActiveFlag_VOS());
 
   Timer_Init();
-  _Gpio_Init();
-  _PwmInit();
+  Gpio_Init();
+  PwmInit();
 
-  _AD_Init();
+  AD_Init();
 
 //  LL_IWDG_EnableWriteAccess(IWDG);
 //  LL_IWDG_SetPrescaler(IWDG, LL_IWDG_PRESCALER_256);
@@ -92,7 +91,7 @@ void HW_Init(void)
 
 }
 
-void _AD_Init(void)
+void AD_Init(void)
 {
   // Configure ADC INPUT pins as analog input
    // asi neni treba konfigurovat, po resetu jsou vstupy v analog input
@@ -155,7 +154,7 @@ void HW_StartAdc(void)
   LL_ADC_REG_StartConversion(ADC1);
 }
 
-void _Gpio_Init(void)
+void Gpio_Init(void)
 {
 //  LL_IOP_GRP1_EnableClock(LL_IOP_GRP1_PERIPH_GPIOA);
 
@@ -204,7 +203,7 @@ void _Gpio_Init(void)
 //  return nValue;
 //}
 
-void _PwmInit(void)
+void PwmInit(void)
 {
   LL_APB1_GRP1_EnableClock(LL_APB1_GRP1_PERIPH_TIM2);
 
@@ -281,7 +280,7 @@ uint32_t HW_GetOptoVoltage(void)
   return g_nOptoVoltage_mV;
 }
 
-void _CalculateAdcVoltage(void)
+void CalculateAdcVoltage(void)
 {
   // calculate opto voltage
   g_nOptoVoltage_mV = (uint32_t)g_nAdcValues[hw_adc_opto] * HW_ADC_VOLTAGE_MV / 256;
@@ -316,7 +315,7 @@ void ADC1_COMP_IRQHandler(void)
   {
     g_bAdcConverted = true;
     HW_BatVoltageCtrl(false);
-    _CalculateAdcVoltage();
+    CalculateAdcVoltage();
   }
 }
 

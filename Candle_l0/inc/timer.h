@@ -25,7 +25,7 @@ typedef uint64_t timer_tick_t;
 void Timer_Init();
 void Timer_Delay_ms(uint32_t delay_ms);
 timer_tick_t Timer_GetTicks_ms();
-void Timer_SetSysTickCallback(PtrSysTickCallback pFunction);
+void Timer_SetSysTickCallback_1ms(PtrSysTickCallback pFunction);
 
 
 void TimerUs_init(void);

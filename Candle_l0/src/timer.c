@@ -41,7 +41,7 @@ timer_tick_t Timer_GetTicks_ms()
   return g_nTicks;
 }
 
-void Timer_SetSysTickCallback(PtrSysTickCallback pFunction)
+void Timer_SetSysTickCallback_1ms(PtrSysTickCallback pFunction)
 {
   pSysTickCallback = pFunction;
 }
