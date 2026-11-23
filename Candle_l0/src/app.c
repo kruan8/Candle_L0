@@ -29,7 +29,11 @@
 
 #define APP_BUTTON_DEB_INTERVAL_MS    10           // debounce interval for button
 
-#define APP_OFF_INTERVAL_MS         1000*3600*3      // 3 hours
+#define APP_MS_IN_SECOND              1000
+#define APP_MS_IN_HOUR                APP_MS_IN_SECOND * 3600
+#define APP_OFF_INTERVAL_MS           APP_MS_IN_HOUR * 3      // 3 hours
+
+#define APP_BUTTON_LONG_INTERVAL_MS    1000         // interval for shutdown setting
 
 #define APP_MODE_MODULATION            0
 #define APP_MODE_ON                    1
@@ -110,10 +114,21 @@ void App_Exec(void)
 
 //  LL_IWDG_ReloadCounter(IWDG);
 
+  // check button press
   if (g_nButtonState == true)
   {
-    g_nMode++;
+    uint32_t u32PressTime = Timer_GetTicks_ms();
     while (g_nButtonState == true);
+    uint32_t u32PressInterval = Timer_GetTicks_ms() - u32PressTime;
+    if (u32PressInterval > APP_BUTTON_LONG_INTERVAL_MS)
+    {
+      g_nOffInterval_ms += u32PressInterval / APP_MS_IN_SECOND * APP_MS_IN_HOUR;
+    }
+    else
+    {
+      g_nMode++;
+    }
+
     if (g_nMode == APP_MODE_ON)
     {
       HW_SetTimCallback(0);
@@ -121,7 +136,7 @@ void App_Exec(void)
     }
   }
 
-  // shoutdown
+  // shutdown
   if (g_nOffInterval_ms == 0 || g_nMode == APP_MODE_SHOUTDOWN)
   {
     // standby/stop
