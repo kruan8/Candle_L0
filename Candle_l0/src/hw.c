@@ -17,6 +17,7 @@
 #include "stm32l0xx_ll_rcc.h"
 #include "stm32l0xx_ll_pwr.h"
 #include "stm32l0xx_ll_iwdg.h"
+#include "stm32l0xx_ll_cortex.h"
 
 #define HW_LED                 PA1
 #define LED_ON              (GET_PORT(HW_LED)->BRR = GET_PIN(HW_LED))
@@ -36,8 +37,9 @@
 #define HW_OPTO_CH              LL_ADC_CHANNEL_0
 #define HW_BUTTON               PA0
 
-#define TIM_PWM                 TIM2  // (PA1 = TIM2/CH2)
-#define PWM_STEPS               16       // pocet kroku PWM
+#define TIM_PWM                 TIM2      // (PA1 = TIM2/CH2)
+#define PWM_STEPS               256U      // pocet kroku PWM (resolution 0 to 255)
+#define PWM_FREQ_HZ             400U      // ideal for 1MHz clocks
 
 typedef enum
 {
@@ -210,8 +212,15 @@ void PwmInit(void)
   LL_RCC_ClocksTypeDef  RCC_Clocks;
   LL_RCC_GetSystemClocksFreq(&RCC_Clocks);
 
-  LL_TIM_SetPrescaler(TIM_PWM, RCC_Clocks.PCLK1_Frequency / (100 * PWM_STEPS));  // frekvence PWM
-  LL_TIM_SetAutoReload(TIM_PWM, PWM_STEPS - 2);
+  uint32_t prescaler = 0;
+  uint32_t divisor = PWM_FREQ_HZ * PWM_STEPS;
+  if (RCC_Clocks.PCLK1_Frequency > divisor)
+  {
+      prescaler = (RCC_Clocks.PCLK1_Frequency / divisor) - 1U;
+  }
+
+  LL_TIM_SetPrescaler(TIM_PWM, prescaler);
+  LL_TIM_SetAutoReload(TIM_PWM, PWM_STEPS - 1U);
 
   LL_TIM_OC_SetMode(TIM_PWM, LL_TIM_CHANNEL_CH2, LL_TIM_OCMODE_PWM1);
   LL_TIM_OC_EnablePreload(TIM_PWM, LL_TIM_CHANNEL_CH2);
@@ -220,16 +229,16 @@ void PwmInit(void)
 
   LL_TIM_GenerateEvent_UPDATE(TIM_PWM);
 
-  LL_TIM_EnableIT_UPDATE(TIM_PWM);
-
   // povolit preruseni od TIM3
   NVIC_SetPriority(TIM2_IRQn, 1);    // Set priority
   NVIC_EnableIRQ(TIM2_IRQn);         // Enable _IRQn
 
+  // enable TIM UPDATE event
+  LL_TIM_EnableIT_UPDATE(TIM_PWM);
+
 #ifdef DEBUG
   LL_DBGMCU_APB1_GRP1_FreezePeriph(LL_DBGMCU_APB1_GRP1_TIM2_STOP);
 #endif
-
 
   LL_TIM_EnableCounter(TIM_PWM);
 }
@@ -241,7 +250,9 @@ void HW_PwmSet(uint16_t nValue)
 
 void HW_PwmOn(void)
 {
+  LL_TIM_SetCounter(TIM_PWM, 0);
   LL_TIM_CC_EnableChannel(TIM_PWM, LL_TIM_CHANNEL_CH2);
+  LL_TIM_EnableCounter(TIM_PWM);
 }
 
 void HW_PwmOff(void)
@@ -305,6 +316,37 @@ void HW_SetWakeUpPin(void)
 {
   LL_APB1_GRP1_EnableClock(LL_APB1_GRP1_PERIPH_PWR);
   LL_PWR_EnableWakeUpPin(LL_PWR_WAKEUP_PIN1);
+}
+
+void HW_SetLowPowerMode(bool bStandby)
+{
+  // Adc_Disable();
+  LL_APB1_GRP1_EnableClock(LL_APB1_GRP1_PERIPH_PWR);
+  LL_PWR_EnableUltraLowPower();
+  if (bStandby)
+  {
+    PWR->CR |= PWR_CR_PDDS;  // mod STANDBY
+  }
+  else
+  {
+    PWR->CR &= ~PWR_CR_PDDS;  // mod STOP
+  }
+
+  SysTick->CTRL &= ~SysTick_CTRL_ENABLE_Msk;
+
+  HW_SetWakeUpPin();
+  LL_PWR_ClearFlag_WU();  // Clear Wakeup flag
+  LL_PWR_SetRegulModeLP(LL_PWR_REGU_LPMODES_LOW_POWER);  //PWR->CR |= PWR_CR_LPSDSR;
+  LL_LPM_EnableDeepSleep();
+
+  __asm volatile ("wfi");
+
+  SCB->SCR &= (uint32_t)~((uint32_t)SCB_SCR_SLEEPDEEP_Msk);
+  LL_PWR_SetRegulModeLP(LL_PWR_REGU_LPMODES_MAIN);
+  SysTick->VAL = 0;
+  SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
+
+//  Adc_Enable();
 }
 
 void ADC1_COMP_IRQHandler(void)

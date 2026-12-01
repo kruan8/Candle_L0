@@ -31,5 +31,6 @@ void HW_StartAdc(void);
 bool HW_IsAdcConverted(void);
 void HW_ResetAdcConverted(void);
 void HW_SetWakeUpPin(void);
+void HW_SetLowPowerMode(bool bStandby);
 
 #endif /* HW_H_ */
